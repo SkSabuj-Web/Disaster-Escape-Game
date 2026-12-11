@@ -20,7 +20,7 @@ As you navigate the network, unpredictable disasters strike—collapsing roads a
   - **Road Collapse**: Closes an open road (marked in emergency red with `X`) while verifying the Safe Zone remains reachable.
   - **Bridge Collapse**: Collapses a bridge crossing and reroutes via Dijkstra without disconnecting the player from Safe Zone `H`.
   - **Earthquake**: Deals `15` Life Points damage with decaying camera screen-shake and expanding seismic shockwave rings.
-  - **Heavy Flood**: Deals `10` Life Points damage, displays blue flood overlays, and temporarily increases an open road's cost by `+4` for `10` seconds.
+  - **Heavy Flood**: Deals `10` Life Points damage, displays blue flood overlays, and temporarily increases an open road's cost by `+5` for `10` seconds.
 - **Futuristic Survival Dashboard UI**:
   - Main Menu, How To Play briefing screen, Gameplay HUD, Mission Completed screen, and Game Over screen.
   - Animated Life Points bar, survival score counter, mission timer, disaster warning countdowns, and fade-in/out alert banners.
@@ -60,7 +60,11 @@ The graph is stored in an `8 x 8` adjacency matrix `graph[NODE_COUNT][NODE_COUNT
 - `graph[u][v] = INT_MAX` when no road exists or when a road is blocked by a disaster
 
 Initial shortest path from `A` to `H`:
-`A -> C -> E -> F -> H` (Total Cost: **24**)
+`A -> C -> E -> F -> H` (Total Cost: **33** out of **50** Life Points)
+
+Road edge weights:
+- `A-B: 13`, `A-C: 7`, `B-D: 9`, `C-D: 11`, `C-E: 9`, `D-F: 6`
+- `D-H: 17`, `E-F: 5`, `F-G: 8`, `G-H: 7`, `B-H: 22`, `F-H: 12`
 
 ---
 
@@ -86,8 +90,8 @@ The pathfinder in `src/dijkstra.c` implements classical Dijkstra's algorithm on 
 Managed in `src/disaster.c` using non-blocking `GetTime()` and `GetFrameTime()` timers:
 
 - Events trigger at random intervals of **6–10 seconds**, preceded by a **1.8-second warning state** in the dashboard.
-- **Path-Tracing Adaptive Road Blocking**: When attempting to take a road (with a 5-second cooldown, up to 3 reactive ambushes per mission) or when a scheduled **Road Collapse** / **Bridge Collapse** fires, the disaster system traces the player's current Dijkstra shortest path and targets a road along that route.
-- Before committing any road or bridge block, the system temporarily marks the candidate edge as `INT_MAX` and runs `Dijkstra(player.currentNode, H)` to guarantee at least one safe path to Safe Zone `H` always remains open. If no road can be safely closed, it skips blocking or falls back to Earthquake / Heavy Flood.
+- **Path-Tracing Adaptive Road Blocking**: When attempting to take a road (with a 2-second cooldown, up to 3 reactive ambushes per mission) or when a scheduled **Road Collapse** / **Bridge Collapse** fires, the disaster system traces the player's current Dijkstra shortest path and targets a road along that route.
+- Before committing any road or bridge block, the system temporarily marks the candidate edge as `INT_MAX` and runs `Dijkstra(player.currentNode, H)` to guarantee at least one reachable and survivable path (`cost <= current Life Points`) to Safe Zone `H` always remains open. If no road can be safely closed, it skips blocking or falls back to Earthquake / Heavy Flood.
 - Victory is prioritized if the player reaches Safe Zone `H` on a move that consumes their exact remaining Life Points.
 
 ---
@@ -154,8 +158,16 @@ gcc src/main.c src/graph.c src/dijkstra.c src/player.c src/disaster.c src/ui.c s
 
 After compiling, launch the executable from the project root:
 
-```bash
+**PowerShell / Command Prompt (Windows):**
+
+```powershell
 .\DisasterEscape.exe
+```
+
+**Git Bash / W64Devkit Shell:**
+
+```bash
+./DisasterEscape.exe
 ```
 
 Or double-click `DisasterEscape.exe` in Windows Explorer.

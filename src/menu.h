@@ -16,3 +16,4 @@ MenuAction DrawMainMenu(float timeSec);
 MenuAction DrawHowToPlayScreen(float timeSec);
 
 #endif
+

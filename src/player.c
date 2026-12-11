@@ -21,6 +21,8 @@ void InitializePlayer(Player *player)
     player->moveAnimProgress = 1.0f;
     player->isMovingAnim = false;
     player->gameOverReason[0] = '\0';
+    player->lastCostPaid = 0;
+    player->costPopupTimer = 0.0f;
 }
 
 static int SelectDirectionalNeighbor(int current, int direction)
@@ -126,6 +128,8 @@ static void ExecuteMove(Player *player, int nextNode)
             player->movesCount++;
             player->survivalScore += 500 + player->lifePoints * 10;
             player->status = GAME_WON;
+            player->lastCostPaid = cost;
+            player->costPopupTimer = 2.0f;
             return;
         }
 
@@ -155,6 +159,8 @@ static void ExecuteMove(Player *player, int nextNode)
     player->isMovingAnim = true;
     player->movesCount++;
     player->survivalScore += 40;
+    player->lastCostPaid = cost;
+    player->costPopupTimer = 2.0f;
 }
 
 int GetPlayerIntendedMove(const Player *player, Rectangle mapBounds)
@@ -224,6 +230,13 @@ void UpdatePlayerAnimation(Player *player, float dt)
     {
         player->displayLifePoints += diff * fminf(1.0f, dt * 10.0f);
     }
+
+    if (player->costPopupTimer > 0.0f)
+    {
+        player->costPopupTimer -= dt;
+        if (player->costPopupTimer < 0.0f)
+            player->costPopupTimer = 0.0f;
+    }
 }
 
 void DrawPlayer(Player player, float timeSec, Rectangle mapBounds)
@@ -259,4 +272,19 @@ void DrawPlayer(Player player, float timeSec, Rectangle mapBounds)
     DrawRectangleRounded(badge, 0.5f, 6, (Color){10, 24, 44, 235});
     DrawRectangleRoundedLinesEx(badge, 0.5f, 6, 1.2f, cyan);
     DrawText(tag, badgeX + 6, badgeY + 4, fontSize, cyan);
+
+    // Life-cost deduction popup: "-XX LP" floats upward and stays inside mapBounds
+    if (player.costPopupTimer > 0.0f && player.lastCostPaid > 0)
+    {
+        float ratio  = player.costPopupTimer / 2.0f;          /* 1 -> 0 */
+        float alpha  = ratio > 0.5f ? 1.0f : ratio * 2.0f;
+        float offset = (1.0f - ratio) * 28.0f;
+        const char *popupStr = TextFormat("-%d LP", player.lastCostPaid);
+        int popW = MeasureText(popupStr, 17);
+        int popY = (int)(pos.y - 54.0f - offset);
+        if (popY < (int)mapBounds.y + 6)
+            popY = (int)(pos.y + 46.0f + offset * 0.5f);
+        Color popCol = Fade((Color){255, 80, 80, 255}, alpha);
+        DrawText(popupStr, (int)pos.x - popW / 2, popY, 17, popCol);
+    }
 }

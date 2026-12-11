@@ -52,7 +52,7 @@ MenuAction DrawMainMenu(float timeSec)
 
     // Short game description
     DrawCenteredText("Navigate the city graph from Starting Point A to Safe Zone H.", 600, 294, 16, UI_WHITE);
-    DrawCenteredText("Dynamic disasters strike unpredictably — follow Dijkstra's", 600, 318, 15, UI_GRAY);
+    DrawCenteredText("Dynamic disasters strike unpredictably - follow Dijkstra's", 600, 318, 15, UI_GRAY);
     DrawCenteredText("recalculated shortest path and preserve your Life Points.", 600, 340, 15, UI_GRAY);
 
     // Buttons
@@ -124,3 +124,4 @@ MenuAction DrawHowToPlayScreen(float timeSec)
 
     return MENU_ACTION_NONE;
 }
+

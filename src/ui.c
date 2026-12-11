@@ -224,26 +224,36 @@ static void DrawRoads(const int shortestPath[], int shortestPathLength, float ti
         }
         else
         {
+            /* High-contrast ASCII cost badge so every weight is immediately legible */
             const char *costText = edges[i].flooded
                 ? TextFormat("%d*", edges[i].weight)
                 : TextFormat("%d", edges[i].weight);
-            int textW = MeasureText(costText, 13);
-            float pillW = (float)textW + 14.0f;
-            if (pillW < 26.0f)
-                pillW = 26.0f;
-            Rectangle pill = {mid.x - pillW * 0.5f, mid.y - 11.0f, pillW, 22.0f};
+            int labelFontSize = 16;
+            int textW = MeasureText(costText, labelFontSize);
+            float pillW = (float)textW + 18.0f;
+            if (pillW < 32.0f) pillW = 32.0f;
+            Rectangle pill = {mid.x - pillW * 0.5f, mid.y - 13.0f, pillW, 26.0f};
 
-            Color pillBg = edges[i].flooded ? (Color){12, 42, 68, 245} : UI_PANEL;
+            Color pillBg = edges[i].flooded
+                ? (Color){10, 38, 66, 252}
+                : (isShortest ? (Color){10, 34, 22, 252} : (Color){16, 24, 40, 250});
             Color pillBorder = edges[i].flooded
                 ? UI_CYAN
-                : (isShortest ? UI_GREEN : UI_BORDER);
+                : (isShortest ? UI_GREEN : (Color){84, 114, 156, 255});
             Color textCol = edges[i].flooded
                 ? UI_CYAN
                 : (isShortest ? UI_GREEN : UI_WHITE);
 
+            /* Extra glow behind pill on shortest path edges */
+            if (isShortest)
+            {
+                Rectangle glow = {pill.x - 3, pill.y - 3, pill.width + 6, pill.height + 6};
+                DrawRectangleRounded(glow, 0.5f, 6, Fade(UI_GREEN, 0.20f));
+            }
+
             DrawRectangleRounded(pill, 0.5f, 6, pillBg);
-            DrawRectangleRoundedLinesEx(pill, 0.5f, 6, 1.3f, pillBorder);
-            DrawText(costText, (int)mid.x - textW / 2, (int)mid.y - 6, 13, textCol);
+            DrawRectangleRoundedLinesEx(pill, 0.5f, 6, isShortest ? 1.8f : 1.3f, pillBorder);
+            DrawText(costText, (int)(mid.x - (float)textW * 0.5f), (int)(mid.y - (float)labelFontSize * 0.5f), labelFontSize, textCol);
         }
     }
 }
@@ -297,6 +307,23 @@ static void DrawNodes(const Player *player, float timeSec)
         DrawRectangleRounded(nameTag, 0.4f, 6, Fade(UI_BG, 0.86f));
         DrawRectangleRoundedLinesEx(nameTag, 0.4f, 6, 1.0f, Fade(nodeColor, 0.35f));
         DrawText(nodes[i].name, (int)p.x - nameW / 2, (int)p.y + 29, 12, UI_WHITE);
+
+        // Pre-move cost tooltip when hovering a reachable open neighbor
+        if (hovered)
+        {
+            int moveCost = graph[player->currentNode][i];
+            const char *tip = TextFormat("GO %c (-%d LP)", nodes[i].id, moveCost);
+            int tipW = MeasureText(tip, 12);
+            float tipX = p.x - (float)tipW * 0.5f - 8.0f;
+            float tipY = p.y - 44.0f;
+            if (tipY < 90.0f)
+                tipY = p.y + 48.0f;
+            Rectangle tipBox = {tipX, tipY, (float)tipW + 16.0f, 20.0f};
+            Color tipCol = (moveCost >= player->lifePoints && i != NODE_COUNT - 1) ? UI_RED : UI_CYAN;
+            DrawRectangleRounded(tipBox, 0.4f, 6, (Color){10, 20, 38, 245});
+            DrawRectangleRoundedLinesEx(tipBox, 0.4f, 6, 1.3f, tipCol);
+            DrawText(tip, (int)tipBox.x + 8, (int)tipBox.y + 4, 12, tipCol);
+        }
     }
 }
 
@@ -314,31 +341,32 @@ static void DrawDisasterBanner(Rectangle mapBounds, const DisasterManager *dm)
     if (alpha < 0.0f) alpha = 0.0f;
     if (alpha > 1.0f) alpha = 1.0f;
 
-    float bannerW = 540.0f;
-    float bannerH = 68.0f;
+    // Place banner in open bottom-right map region so it never covers node B or top road labels
+    float bannerW = 326.0f;
+    float bannerH = 82.0f;
     Rectangle box = {
-        mapBounds.x + (mapBounds.width - bannerW) * 0.5f,
-        mapBounds.y + 12.0f,
+        mapBounds.x + mapBounds.width - bannerW - 12.0f,
+        mapBounds.y + mapBounds.height - bannerH - 10.0f,
         bannerW,
         bannerH
     };
 
-    DrawRectangleRounded(box, 0.22f, 8, Fade((Color){14, 22, 38, 255}, 0.94f * alpha));
-    DrawRectangleRoundedLinesEx(box, 0.22f, 8, 2.0f, Fade(dm->alertColor, alpha));
+    DrawRectangleRounded(box, 0.16f, 8, Fade((Color){12, 20, 36, 255}, 0.96f * alpha));
+    DrawRectangleRoundedLinesEx(box, 0.16f, 8, 2.0f, Fade(dm->alertColor, alpha));
 
     // Left accent strip
-    Rectangle strip = {box.x + 8.0f, box.y + 10.0f, 5.0f, box.height - 20.0f};
+    Rectangle strip = {box.x + 7.0f, box.y + 10.0f, 4.0f, box.height - 20.0f};
     DrawRectangleRounded(strip, 0.5f, 4, Fade(dm->alertColor, alpha));
 
-    // Impact badge on right
-    int impactW = MeasureText(dm->alertImpact, 12);
-    Rectangle impactBox = {box.x + box.width - (float)impactW - 30.0f, box.y + 13.0f, (float)impactW + 18.0f, 22.0f};
+    // Impact badge on top-right
+    int impactW = MeasureText(dm->alertImpact, 11);
+    Rectangle impactBox = {box.x + box.width - (float)impactW - 22.0f, box.y + 9.0f, (float)impactW + 14.0f, 20.0f};
     DrawRectangleRounded(impactBox, 0.4f, 6, Fade(dm->alertColor, 0.22f * alpha));
     DrawRectangleRoundedLinesEx(impactBox, 0.4f, 6, 1.2f, Fade(dm->alertColor, alpha));
-    DrawText(dm->alertImpact, (int)impactBox.x + 9, (int)impactBox.y + 5, 12, Fade(dm->alertColor, alpha));
+    DrawText(dm->alertImpact, (int)impactBox.x + 7, (int)impactBox.y + 5, 11, Fade(dm->alertColor, alpha));
 
-    DrawText(dm->alertTitle, (int)box.x + 24, (int)box.y + 13, 18, Fade(dm->alertColor, alpha));
-    DrawText(dm->alertMessage, (int)box.x + 24, (int)box.y + 39, 14, Fade(UI_WHITE, alpha));
+    DrawText(dm->alertTitle, (int)box.x + 19, (int)box.y + 11, 15, Fade(dm->alertColor, alpha));
+    DrawText(dm->alertMessage, (int)box.x + 19, (int)box.y + 38, 12, Fade(UI_WHITE, alpha));
 }
 
 static void DrawHeader(const Player *player, const DisasterManager *dm, double missionTimeSec, UIAction *action)
@@ -424,37 +452,55 @@ static void DrawSidebar(
     DrawText("H - Safe Zone", 1014, 171, 13, UI_CYAN);
 
     // Life Points section
-    DrawText("LIFE POINTS", 834, 222, 13, UI_ORANGE);
-    Color lpCol = (player->lifePoints > (MAX_LIFE_POINTS / 2))
-        ? UI_GREEN
-        : ((player->lifePoints > (MAX_LIFE_POINTS / 4)) ? UI_ORANGE : UI_RED);
+    DrawText("LIFE POINTS", 834, 218, 13, UI_ORANGE);
+
+    // 4-band colour based on percentage of MAX_LIFE_POINTS:
+    // Green >= 70% | Yellow >= 40% | Orange >= 20% | Red < 20%
+    int lpPct = (player->lifePoints * 100) / MAX_LIFE_POINTS;
+    Color lpCol;
+    if (lpPct >= LP_GREEN_PCT)
+        lpCol = UI_GREEN;
+    else if (lpPct >= LP_YELLOW_PCT)
+        lpCol = (Color){230, 220, 50, 255};
+    else if (lpPct >= LP_ORANGE_PCT)
+        lpCol = UI_ORANGE;
+    else
+        lpCol = UI_RED;
+
     const char *lpStr = TextFormat("%d / %d", player->lifePoints, MAX_LIFE_POINTS);
     int lpW = MeasureText(lpStr, 22);
-    DrawText(lpStr, 1156 - lpW, 217, 22, lpCol);
+    DrawText(lpStr, 1156 - lpW, 213, 22, lpCol);
 
-    Rectangle barBg = {834, 248, 322, 16};
+    Rectangle barBg = {834, 243, 322, 16};
     DrawRectangleRounded(barBg, 0.5f, 6, (Color){22, 32, 52, 255});
     float fillRatio = player->displayLifePoints / (float)MAX_LIFE_POINTS;
     if (fillRatio < 0.0f) fillRatio = 0.0f;
     if (fillRatio > 1.0f) fillRatio = 1.0f;
     if (fillRatio > 0.01f)
     {
-        Rectangle barFill = {836, 250, 318.0f * fillRatio, 12};
+        Rectangle barFill = {836, 245, 318.0f * fillRatio, 12};
         DrawRectangleRounded(barFill, 0.5f, 6, lpCol);
     }
     DrawRectangleRoundedLinesEx(barBg, 0.5f, 6, 1.0f, UI_BORDER);
 
+    // Critical LP warning pulse below the bar
+    if (lpPct < LP_ORANGE_PCT && player->status == GAME_PLAYING)
+    {
+        float pulse = 0.5f + 0.5f * sinf((float)GetTime() * 10.0f);
+        DrawText("!! CRITICAL LIFE POINTS !!", 834, 265, 13, Fade(UI_RED, 0.60f + 0.40f * pulse));
+    }
+
     // Dijkstra shortest path box
-    Rectangle pathBox = {834, 280, 322, 86};
+    Rectangle pathBox = {834, 286, 322, 82};
     DrawRectangleRounded(pathBox, 0.12f, 6, UI_PANEL_DARK);
     DrawRectangleRoundedLinesEx(pathBox, 0.12f, 6, 1.2f, Fade(UI_GREEN, 0.45f));
 
-    DrawText("SHORTEST PATH (DIJKSTRA)", 848, 292, 12, UI_GRAY);
+    DrawText("SHORTEST PATH (DIJKSTRA)", 848, 297, 12, UI_GRAY);
     if (shortestCost >= 0)
     {
         const char *costBadge = TextFormat("COST: %d", shortestCost);
         int cbW = MeasureText(costBadge, 13);
-        DrawText(costBadge, 1142 - cbW, 291, 13, UI_GREEN);
+        DrawText(costBadge, 1142 - cbW, 296, 13, UI_GREEN);
 
         char routeBuf[128] = "";
         size_t pos = 0;
@@ -464,12 +510,12 @@ static void DrawSidebar(
                                     nodes[shortestPath[i]].id,
                                     (i < shortestPathLength - 1) ? " -> " : "");
         }
-        DrawText(routeBuf, 848, 322, 17, UI_WHITE);
+        DrawText(routeBuf, 848, 327, 17, UI_WHITE);
     }
     else
     {
-        DrawText("UNREACHABLE", 1046, 291, 13, UI_RED);
-        DrawText("No valid path to Safe Zone H!", 848, 322, 14, UI_RED);
+        DrawText("UNREACHABLE", 1046, 296, 13, UI_RED);
+        DrawText("No valid path to Safe Zone H!", 848, 327, 14, UI_RED);
     }
 
     // Metrics row (Blocked, Survived, Score)

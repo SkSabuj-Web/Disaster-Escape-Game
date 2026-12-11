@@ -12,19 +12,29 @@ Node nodes[NODE_COUNT] = {
     {"Safe Zone",      'H', {690, 160}}
 };
 
+/*  Balanced road costs for 50 starting Life Points:
+ *   Optimal  A->C->E->F->H    :  7+ 9+ 5+12 = 33  (17 LP margin)
+ *   Alt 1    A->C->D->H       :  7+11+17    = 35  (15 LP margin)
+ *   Alt 2    A->B->H          : 13+22       = 35  (15 LP margin)
+ *   Alt 3    A->C->D->F->H    :  7+11+ 6+12 = 36  (14 LP margin)
+ *   Alt 4    A->C->E->F->G->H :  7+ 9+ 5+ 8+ 7 = 36 (14 LP margin)
+ *   Detour   A->B->D->F->H    : 13+ 9+ 6+12 = 40  (10 LP margin)
+ *   Long     A->B->D->F->G->H : 13+ 9+ 6+ 8+ 7 = 43 ( 7 LP margin)
+ */
 Edge edges[EDGE_COUNT] = {
-    {0, 1, 10, 10, false, false, false, 0.0},
-    {0, 2,  5,  5, false, false, false, 0.0},
-    {1, 3,  6,  6, false, false, false, 0.0},
-    {2, 3,  8,  8, false, false, false, 0.0},
-    {2, 4,  7,  7, false, false, false, 0.0},
-    {3, 5,  4,  4, false, true,  false, 0.0},
-    {3, 7, 12, 12, false, true,  false, 0.0},
-    {4, 5,  3,  3, false, false, false, 0.0},
-    {5, 6,  6,  6, false, true,  false, 0.0},
-    {6, 7,  5,  5, false, false, false, 0.0},
-    {1, 7, 15, 15, false, true,  false, 0.0},
-    {5, 7,  9,  9, false, true,  false, 0.0}
+/*  from  to  wt  origWt  blk   bridge flood  floodEnd */
+    {0,   1,  13, 13, false, false, false, 0.0}, /* A-B  Residential bypass    */
+    {0,   2,   7,  7, false, false, false, 0.0}, /* A-C  Hospital road         */
+    {1,   3,   9,  9, false, false, false, 0.0}, /* B-D  Market road           */
+    {2,   3,  11, 11, false, false, false, 0.0}, /* C-D  Cross-city road       */
+    {2,   4,   9,  9, false, false, false, 0.0}, /* C-E  School road           */
+    {3,   5,   6,  6, false, true,  false, 0.0}, /* D-F  Police viaduct        */
+    {3,   7,  17, 17, false, true,  false, 0.0}, /* D-H  Eastern highway bridge*/
+    {4,   5,   5,  5, false, false, false, 0.0}, /* E-F  School-Station road   */
+    {5,   6,   8,  8, false, true,  false, 0.0}, /* F-G  Shelter river bridge  */
+    {6,   7,   7,  7, false, false, false, 0.0}, /* G-H  Shelter bypass        */
+    {1,   7,  22, 22, false, true,  false, 0.0}, /* B-H  Long northern bridge  */
+    {5,   7,  12, 12, false, true,  false, 0.0}  /* F-H  Suspension bridge     */
 };
 
 int graph[NODE_COUNT][NODE_COUNT];

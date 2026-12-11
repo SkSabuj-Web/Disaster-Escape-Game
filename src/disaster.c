@@ -143,10 +143,9 @@ static int FindSafeRoadToClose(int playerNode, int playerLifePoints, bool prefer
         }
     }
 
-    // Evaluate candidates while always guaranteeing at least 1 safe path to H remains.
-    // Prefer candidates that match preferBridge and keep remaining shortest cost <= playerLifePoints.
-    int fallbackAnyReachable = -1;
-
+    // Evaluate candidates while guaranteeing at least one reachable AND survivable path to H
+    // (testCost != -1 && testCost <= playerLifePoints). Never block a road if doing so
+    // makes the remaining journey impossible with the player's current Life Points.
     for (int bridgePass = 0; bridgePass < 2; bridgePass++)
     {
         bool wantBridge = (bridgePass == 0) ? preferBridge : !preferBridge;
@@ -158,18 +157,12 @@ static int FindSafeRoadToClose(int playerNode, int playerLifePoints, bool prefer
                 continue;
 
             int testCost = TestEdgeBlockSafety(edgeIndex, playerNode);
-            if (testCost == -1)
-                continue;
-
-            if (testCost <= playerLifePoints)
+            if (testCost != -1 && testCost <= playerLifePoints)
                 return edgeIndex;
-
-            if (fallbackAnyReachable == -1)
-                fallbackAnyReachable = edgeIndex;
         }
     }
 
-    return fallbackAnyReachable;
+    return -1;
 }
 
 bool TryReactivePathTraceBlock(DisasterManager *dm, Player *player, int targetNode)
@@ -202,24 +195,38 @@ bool TryReactivePathTraceBlock(DisasterManager *dm, Player *player, int targetNo
     player->survivalScore += 50;
 
     char msg[112];
-    snprintf(msg, sizeof(msg), "Path traced! Road %c - %c collapsed ahead. Reroute!",
+    snprintf(msg, sizeof(msg), "Path traced! Road %c-%c blocked. Reroute!",
              nodes[u].id, nodes[v].id);
-    SetAlert(dm, "PATH TRACED: BLOCKED", msg, "REROUTE REQUIRED", COLOR_EMERGENCY_RED);
+    SetAlert(dm, "PATH TRACED", msg, "REROUTE", COLOR_EMERGENCY_RED);
 
     return true;
 }
 
-static int FindOpenRoadForFlood(void)
+static int FindOpenRoadForFlood(int playerNode, int playerLifePoints, int extraCost)
 {
     int candidates[EDGE_COUNT];
     int count = 0;
 
     for (int i = 0; i < EDGE_COUNT; i++)
     {
-        if (!edges[i].blocked && !edges[i].flooded)
-        {
+        if (edges[i].blocked || edges[i].flooded)
+            continue;
+
+        int u = edges[i].from;
+        int v = edges[i].to;
+        int saved = graph[u][v];
+        graph[u][v] = edges[i].originalWeight + extraCost;
+        graph[v][u] = edges[i].originalWeight + extraCost;
+
+        int testPath[NODE_COUNT];
+        int testLen = 0;
+        int testCost = Dijkstra(playerNode, NODE_COUNT - 1, testPath, &testLen);
+
+        graph[u][v] = saved;
+        graph[v][u] = saved;
+
+        if (testCost != -1 && testCost <= playerLifePoints)
             candidates[count++] = i;
-        }
     }
 
     if (count == 0)
@@ -253,14 +260,14 @@ static bool TriggerDisasterEvent(DisasterManager *dm, Player *player)
             if (type == DISASTER_BRIDGE_COLLAPSE)
             {
                 char msg[112];
-                snprintf(msg, sizeof(msg), "Bridge %c - %c on your route collapsed! Rerouting.",
+                snprintf(msg, sizeof(msg), "Bridge %c-%c collapsed! Rerouting.",
                          nodes[u].id, nodes[v].id);
                 SetAlert(dm, "BRIDGE COLLAPSE", msg, "BRIDGE CLOSED", COLOR_EMERGENCY_RED);
             }
             else
             {
                 char msg[112];
-                snprintf(msg, sizeof(msg), "Road %c - %c on your path collapsed! Safe path updated.",
+                snprintf(msg, sizeof(msg), "Road %c-%c collapsed! Path updated.",
                          nodes[u].id, nodes[v].id);
                 SetAlert(dm, "ROAD COLLAPSE", msg, "ROAD BLOCKED", COLOR_EMERGENCY_RED);
             }
@@ -283,7 +290,7 @@ static bool TriggerDisasterEvent(DisasterManager *dm, Player *player)
         dm->quakeWaveTimer = 1.25f;
         dm->quakeOrigin = player->visualPos;
 
-        SetAlert(dm, "EARTHQUAKE", "Major seismic tremor struck the sector!",
+        SetAlert(dm, "EARTHQUAKE", "Seismic tremor struck the sector!",
                  "-15 LIFE POINTS", COLOR_WARNING_AMBER);
     }
     else if (type == DISASTER_HEAVY_FLOOD)
@@ -300,22 +307,23 @@ static bool TriggerDisasterEvent(DisasterManager *dm, Player *player)
 
         dm->floodEffectTimer = 3.5f;
 
-        int floodEdge = FindOpenRoadForFlood();
+        int floodExtraCost = 5;
+        int floodEdge = FindOpenRoadForFlood(player->currentNode, player->lifePoints, floodExtraCost);
         if (floodEdge != -1 && player->status == GAME_PLAYING)
         {
-            ApplyEdgeFloodBoost(floodEdge, 4, 10.0);
+            ApplyEdgeFloodBoost(floodEdge, floodExtraCost, 10.0);
             graphChanged = true;
 
             int u = edges[floodEdge].from;
             int v = edges[floodEdge].to;
             char msg[112];
-            snprintf(msg, sizeof(msg), "Flash flood! Road %c - %c cost +4 for 10s.",
-                     nodes[u].id, nodes[v].id);
-            SetAlert(dm, "HEAVY FLOOD", msg, "-10 LP | +4 COST", COLOR_FLOOD_BLUE);
+            snprintf(msg, sizeof(msg), "Flood! Road %c-%c cost +%d for 10s.",
+                     nodes[u].id, nodes[v].id, floodExtraCost);
+            SetAlert(dm, "HEAVY FLOOD", msg, "-10 LP | +5 COST", COLOR_FLOOD_BLUE);
         }
         else
         {
-            SetAlert(dm, "HEAVY FLOOD", "Flash floodwaters surged across the city!",
+            SetAlert(dm, "HEAVY FLOOD", "Floodwaters surged across the city!",
                      "-10 LIFE POINTS", COLOR_FLOOD_BLUE);
         }
     }
