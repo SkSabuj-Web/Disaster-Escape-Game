@@ -310,15 +310,9 @@ You can also double-click `DisasterEscape.exe` in Windows Explorer.
 
 ## 📸 Screenshots
 
-Add screenshots of the actual game in this section.
+<img width="1206" height="742" alt="1797007048150_image" src="https://github.com/user-attachments/assets/1ddcfd1f-c9b6-4cb4-96b3-4b4dd8362101" />
+<img width="1203" height="768" alt="1797007101269_image" src="https://github.com/user-attachments/assets/adf2ff6b-0fad-4ff8-a537-3f83a0654c3b" />
 
-Recommended screenshots:
-
-1. **Main Menu:** Shows the game title and menu options.
-2. **Gameplay Screen:** Shows the city graph, locations, roads, and shortest path.
-3. **Disaster Alert:** Shows a disaster event and its effect on the map.
-4. **Victory Screen:** Shows the mission completion screen.
-5. **Game Over Screen:** Shows the survival result.
 
 ## 🔗 Project Links
 
